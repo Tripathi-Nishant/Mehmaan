@@ -13,7 +13,7 @@ from app.db.models import Host, Listing, Slot
 from app.db.session import get_session
 from app.media.store import Media
 
-HOME_LISTINGS = 3  # the home page shows this many; "/?all=1" shows every live listing
+HOME_LISTINGS = 24  # the home page shows this many; "/?all=1" shows every live listing
 EXPERIENCE_PHOTOS = {
     "blockprint": "/static/img/exp-blockprint.webp",
     "courtyard": "/static/img/exp-courtyard.webp",
@@ -151,13 +151,21 @@ async def listing_detail(
             .order_by(Slot.starts_at)
         )
     ).all()
+    photo = await session.scalar(
+        select(Media.id)
+        .where(Media.listing_id == listing.id, Media.kind == "photo")
+        .order_by(Media.created_at, Media.id)
+        .limit(1)
+    )
+    photo_url = f"/media/{photo}" if photo else experience_photo_for(listing)
+
     return templates.TemplateResponse(
         request=request,
         name="listing.html",
         context={
             "listing": listing,
             "host": await session.get(Host, listing.host_id),
-            "experience_photo": experience_photo_for(listing),
+            "experience_photo": photo_url,
             "slots": slots,
             "payment_failed": payment == "failed",
         },
